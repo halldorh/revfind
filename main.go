@@ -24,15 +24,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Get current working directory
-	cwd, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error: cannot get current directory:", err)
-		os.Exit(1)
-	}
-
-	// Search from current directory up to git root
-	found := searchUpwards(cwd, gitRoot, pattern)
+	// Search the entire git repository
+	found := searchRepository(gitRoot, pattern)
 
 	if len(found) == 0 {
 		fmt.Fprintln(os.Stderr, "No matches found for pattern:", pattern)
@@ -54,11 +47,18 @@ func getGitRoot() (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-// searchUpwards searches for files/directories matching the pattern
-// starting from startDir and going up to (and including) stopDir
-func searchUpwards(startDir, stopDir, pattern string) []string {
+// searchRepository searches for files/directories matching the pattern
+// along the path from current directory up to git root
+func searchRepository(repoRoot, pattern string) []string {
 	var results []string
-	currentDir := startDir
+
+	// Get current working directory
+	cwd, err := os.Getwd()
+	if err != nil {
+		return results
+	}
+
+	currentDir := cwd
 
 	for {
 		// Search in current directory
@@ -66,7 +66,7 @@ func searchUpwards(startDir, stopDir, pattern string) []string {
 		results = append(results, matches...)
 
 		// Check if we've reached the git root
-		if currentDir == stopDir {
+		if currentDir == repoRoot {
 			break
 		}
 
@@ -79,8 +79,7 @@ func searchUpwards(startDir, stopDir, pattern string) []string {
 		}
 
 		// Check if parent is still within or at git root
-		// (handles edge case where startDir might be outside gitRoot somehow)
-		rel, err := filepath.Rel(stopDir, parentDir)
+		rel, err := filepath.Rel(repoRoot, parentDir)
 		if err != nil || strings.HasPrefix(rel, "..") {
 			break
 		}
