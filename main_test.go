@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -471,6 +472,151 @@ func TestMain(t *testing.T) {
 
 		if len(results) != 0 {
 			t.Errorf("Expected no results, got %v", results)
+		}
+	})
+}
+
+// TestOutputFormatting tests that output is relative by default and absolute with -f flag
+func TestOutputFormatting(t *testing.T) {
+	// Create a temporary directory with a git repository
+	tempDir, err := os.MkdirTemp("", "revfind_output_test")
+	if err != nil {
+		t.Fatalf("Failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	// Initialize git repository
+	cmd := exec.Command("git", "init")
+	cmd.Dir = tempDir
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("Failed to initialize git repo: %v", err)
+	}
+
+	// Create test files
+	testFiles := []string{"main.go", "utils.go"}
+	for _, file := range testFiles {
+		path := filepath.Join(tempDir, file)
+		if err := os.WriteFile(path, []byte("test"), 0644); err != nil {
+			t.Fatalf("Failed to create test file %s: %v", file, err)
+		}
+	}
+
+	// Create a subdirectory to test relative paths from nested location
+	subDir := filepath.Join(tempDir, "subdir")
+	if err := os.Mkdir(subDir, 0755); err != nil {
+		t.Fatalf("Failed to create subdir: %v", err)
+	}
+
+	// Find the revfind binary (built artifact)
+	// Tests run from project root, so artifacts/revfind should be there
+	originalDir, _ := os.Getwd()
+	revfindBin := filepath.Join(originalDir, "artifacts", "revfind")
+	if _, err := os.Stat(revfindBin); os.IsNotExist(err) {
+		t.Skip("revfind binary not found in artifacts/, run 'just build' first")
+	}
+	
+	revfindBin, err = filepath.Abs(revfindBin)
+	if err != nil {
+		t.Skip("Cannot resolve revfind binary path")
+	}
+
+	defer os.Chdir(originalDir)
+
+	// Test relative output from root directory
+	t.Run("relative output from root", func(t *testing.T) {
+		if err := os.Chdir(tempDir); err != nil {
+			t.Fatalf("Failed to change to temp dir: %v", err)
+		}
+
+		cmd := exec.Command(revfindBin, "main*")
+		output, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("revfind failed: %v", err)
+		}
+
+		outputStr := strings.TrimSpace(string(output))
+		lines := strings.Split(outputStr, "\n")
+		sort.Strings(lines)
+
+		// Should output relative paths (main* only matches main.go)
+		expected := []string{"main.go"}
+		sort.Strings(expected)
+
+		if !reflect.DeepEqual(lines, expected) {
+			t.Errorf("Expected relative paths %v, got %v", expected, lines)
+		}
+
+		// Test that it's relative, not absolute
+		for _, line := range lines {
+			if filepath.IsAbs(line) {
+				t.Errorf("Expected relative path, got absolute: %s", line)
+			}
+		}
+	})
+
+	// Test relative output from subdirectory
+	t.Run("relative output from subdirectory", func(t *testing.T) {
+		if err := os.Chdir(subDir); err != nil {
+			t.Fatalf("Failed to change to subdir: %v", err)
+		}
+
+		cmd := exec.Command(revfindBin, "main*")
+		output, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("revfind failed: %v", err)
+		}
+
+		outputStr := strings.TrimSpace(string(output))
+		lines := strings.Split(outputStr, "\n")
+		sort.Strings(lines)
+
+		// Should output relative paths from subdirectory (main* only matches main.go)
+		expected := []string{"../main.go"}
+		sort.Strings(expected)
+
+		if !reflect.DeepEqual(lines, expected) {
+			t.Errorf("Expected relative paths %v, got %v", expected, lines)
+		}
+
+		// Test that it's relative, not absolute
+		for _, line := range lines {
+			if filepath.IsAbs(line) {
+				t.Errorf("Expected relative path, got absolute: %s", line)
+			}
+		}
+	})
+
+	// Test absolute output with -f flag
+	t.Run("absolute output with -f flag", func(t *testing.T) {
+		if err := os.Chdir(tempDir); err != nil {
+			t.Fatalf("Failed to change to temp dir: %v", err)
+		}
+
+		cmd := exec.Command(revfindBin, "-f", "main*")
+		output, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("revfind failed: %v", err)
+		}
+
+		outputStr := strings.TrimSpace(string(output))
+		lines := strings.Split(outputStr, "\n")
+		sort.Strings(lines)
+
+		// Should output absolute paths (main* only matches main.go)
+		expected := []string{
+			filepath.Join(tempDir, "main.go"),
+		}
+		sort.Strings(expected)
+
+		if !reflect.DeepEqual(lines, expected) {
+			t.Errorf("Expected absolute paths %v, got %v", expected, lines)
+		}
+
+		// Test that it's absolute, not relative
+		for _, line := range lines {
+			if !filepath.IsAbs(line) {
+				t.Errorf("Expected absolute path, got relative: %s", line)
+			}
 		}
 	})
 }
