@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -9,13 +10,23 @@ import (
 )
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "Usage: revfind <pattern>")
-		fmt.Fprintln(os.Stderr, "Example: revfind 'config*' or revfind 'src*'")
+	fullPath := flag.Bool("f", false, "Display full paths instead of relative paths")
+	flag.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: %s [options] <pattern>\n", os.Args[0])
+		fmt.Fprintln(os.Stderr, "Options:")
+		flag.PrintDefaults()
+		fmt.Fprintln(os.Stderr, "\nExamples:")
+		fmt.Fprintln(os.Stderr, "  revfind 'config*'")
+		fmt.Fprintln(os.Stderr, "  revfind -f 'src*'")
+	}
+	flag.Parse()
+
+	if flag.NArg() < 1 {
+		flag.Usage()
 		os.Exit(1)
 	}
 
-	pattern := os.Args[1]
+	pattern := flag.Arg(0)
 
 	// Automatically append wildcard to pattern if not already present
 	if !strings.HasSuffix(pattern, "*") {
@@ -29,6 +40,19 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Get current working directory for relative path conversion
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Error: cannot get current directory:", err)
+		os.Exit(1)
+	}
+
+	// Resolve symlinks for consistent path handling
+	realCwd, err := filepath.EvalSymlinks(cwd)
+	if err != nil {
+		realCwd = cwd // Fallback to original if symlink resolution fails
+	}
+
 	// Search the entire git repository
 	found := searchRepository(gitRoot, pattern)
 
@@ -38,7 +62,18 @@ func main() {
 	}
 
 	for _, match := range found {
-		fmt.Println(match)
+		if *fullPath {
+			fmt.Println(match)
+		} else {
+			// Convert to relative path from current working directory
+			relPath, err := filepath.Rel(realCwd, match)
+			if err != nil {
+				// If relative path fails, fall back to absolute
+				fmt.Println(match)
+			} else {
+				fmt.Println(relPath)
+			}
+		}
 	}
 }
 
