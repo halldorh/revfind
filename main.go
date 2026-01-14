@@ -17,6 +17,11 @@ func main() {
 
 	pattern := os.Args[1]
 
+	// Automatically append wildcard to pattern if not already present
+	if !strings.HasSuffix(pattern, "*") {
+		pattern = pattern + "*"
+	}
+
 	// Get the git repository root
 	gitRoot, err := getGitRoot()
 	if err != nil {
