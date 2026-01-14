@@ -3,11 +3,11 @@ default: build
 
 # Build the revfind binary
 build:
-    go build -o revfind .
+    go build -o artifacts/revfind .
 
 # Build with optimizations (smaller binary)
 release:
-    go build -ldflags="-s -w" -o revfind .
+    go build -ldflags="-s -w" -o artifacts/revfind .
 
 # Run tests
 test:
@@ -15,7 +15,7 @@ test:
 
 # Clean build artifacts
 clean:
-    rm -f revfind
+    rm -rf artifacts/
 
 # Install to $GOPATH/bin
 install:
