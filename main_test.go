@@ -48,11 +48,11 @@ func TestFindMatches(t *testing.T) {
 	}
 
 	tests := []struct {
-		pattern string
+		pattern  string
 		expected []string
 	}{
 		{
-			pattern: "main*",
+			pattern:  "main*",
 			expected: []string{filepath.Join(tempDir, "main.go")},
 		},
 		{
@@ -73,7 +73,7 @@ func TestFindMatches(t *testing.T) {
 			},
 		},
 		{
-			pattern: "nonexistent*",
+			pattern:  "nonexistent*",
 			expected: []string{},
 		},
 	}
@@ -120,7 +120,7 @@ func TestSearchRepository(t *testing.T) {
 
 	// Create test files and directories at different levels
 	files := map[string]string{
-		filepath.Join(tempDir, "root.txt"): "root content",
+		filepath.Join(tempDir, "root.txt"):     "root content",
 		filepath.Join(level1Dir, "level1.txt"): "level1 content",
 		filepath.Join(level2Dir, "level2.txt"): "level2 content",
 	}
@@ -143,26 +143,26 @@ func TestSearchRepository(t *testing.T) {
 	}
 
 	tests := []struct {
-		name string
-		cwd string
+		name     string
+		cwd      string
 		repoRoot string
-		pattern string
+		pattern  string
 		expected []string
 	}{
 		{
-			name: "search from root",
-			cwd: tempDir,
+			name:     "search from root",
+			cwd:      tempDir,
 			repoRoot: tempDir,
-			pattern: "*.txt",
+			pattern:  "*.txt",
 			expected: []string{
 				filepath.Join(tempDir, "root.txt"),
 			},
 		},
 		{
-			name: "search from level2 up to root",
-			cwd: level2Dir,
+			name:     "search from level2 up to root",
+			cwd:      level2Dir,
 			repoRoot: tempDir,
-			pattern: "*.txt",
+			pattern:  "*.txt",
 			expected: []string{
 				filepath.Join(level2Dir, "level2.txt"),
 				filepath.Join(level1Dir, "level1.txt"),
@@ -170,20 +170,20 @@ func TestSearchRepository(t *testing.T) {
 			},
 		},
 		{
-			name: "search for tenants directories",
-			cwd: level2Dir,
+			name:     "search for tenants directories",
+			cwd:      level2Dir,
 			repoRoot: tempDir,
-			pattern: "tenants",
+			pattern:  "tenants",
 			expected: []string{
 				filepath.Join(level1Dir, "tenants"),
 				filepath.Join(tempDir, "tenants"),
 			},
 		},
 		{
-			name: "no matches",
-			cwd: level2Dir,
+			name:     "no matches",
+			cwd:      level2Dir,
 			repoRoot: tempDir,
-			pattern: "nonexistent*",
+			pattern:  "nonexistent*",
 			expected: []string{},
 		},
 	}
@@ -285,7 +285,7 @@ func TestDirectoryMatching(t *testing.T) {
 			desc: "Should find only the 'config' directory",
 		},
 		{
-			name:     "find directories with 'test' pattern",
+			name:    "find directories with 'test' pattern",
 			pattern: "test*",
 			expected: []string{
 				filepath.Join(tempDir, "tests"),
@@ -306,9 +306,9 @@ func TestDirectoryMatching(t *testing.T) {
 		},
 		{
 			name:     "no directory matches",
-			pattern: "nonexistent*",
+			pattern:  "nonexistent*",
 			expected: []string{},
-			desc: "Should return empty when no directories match",
+			desc:     "Should return empty when no directories match",
 		},
 	}
 
@@ -514,7 +514,7 @@ func TestOutputFormatting(t *testing.T) {
 	if _, err := os.Stat(revfindBin); os.IsNotExist(err) {
 		t.Skip("revfind binary not found in artifacts/, run 'just build' first")
 	}
-	
+
 	revfindBin, err = filepath.Abs(revfindBin)
 	if err != nil {
 		t.Skip("Cannot resolve revfind binary path")
