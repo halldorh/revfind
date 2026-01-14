@@ -58,7 +58,19 @@ func searchRepository(repoRoot, pattern string) []string {
 		return results
 	}
 
-	currentDir := cwd
+	// Resolve symlinks for proper path comparison
+	// Git returns the real path, so we need to compare against real paths
+	realCwd, err := filepath.EvalSymlinks(cwd)
+	if err != nil {
+		realCwd = cwd // Fallback to original if symlink resolution fails
+	}
+
+	realRepoRoot, err := filepath.EvalSymlinks(repoRoot)
+	if err != nil {
+		realRepoRoot = repoRoot // Fallback to original if symlink resolution fails
+	}
+
+	currentDir := realCwd
 
 	for {
 		// Search in current directory
@@ -66,7 +78,7 @@ func searchRepository(repoRoot, pattern string) []string {
 		results = append(results, matches...)
 
 		// Check if we've reached the git root
-		if currentDir == repoRoot {
+		if currentDir == realRepoRoot {
 			break
 		}
 
@@ -79,7 +91,7 @@ func searchRepository(repoRoot, pattern string) []string {
 		}
 
 		// Check if parent is still within or at git root
-		rel, err := filepath.Rel(repoRoot, parentDir)
+		rel, err := filepath.Rel(realRepoRoot, parentDir)
 		if err != nil || strings.HasPrefix(rel, "..") {
 			break
 		}
